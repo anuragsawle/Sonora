@@ -57,7 +57,7 @@ docker build -t sonora .
 docker run -d -p 8765:8765 --name sonora sonora
 ```
 
-> **Note:** Cloud/datacenter IPs are sometimes rate-limited by YouTube; if a link fails in the cloud, local `./start.sh` or uploading an audio file works without restrictions.
+> **Note on YouTube in the cloud:** Cloud datacenter IPs often trigger YouTube's sign-in verification (`confirm you're not a bot`). To authenticate on Render using your own YouTube session, export your browser's `cookies.txt` (Netscape format) and add it as a secret environment variable named **`YOUTUBE_COOKIES`** in Render's **Environment** tab, then redeploy. Alternatively, run `./start.sh` locally on your computer or upload audio files directly.
 
 ## Bulk Paste Format
 

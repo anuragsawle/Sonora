@@ -503,6 +503,19 @@ def fetch_youtube_audio(
         except Exception:
             pass
 
+        cookies_path: Optional[Path] = None
+        env_cookies_file = (os.environ.get("YOUTUBE_COOKIES_FILE") or "").strip()
+        env_cookies_raw = (os.environ.get("YOUTUBE_COOKIES") or "").strip()
+        if env_cookies_file and Path(env_cookies_file).is_file():
+            cookies_path = Path(env_cookies_file)
+        elif env_cookies_raw:
+            cookies_path = tmp_dir / "cookies.txt"
+            cookies_path.write_text(env_cookies_raw + "\n", encoding="utf-8")
+            try:
+                os.chmod(cookies_path, 0o600)
+            except Exception:
+                pass
+
         # Attempt 1: bestaudio; Attempt 2 (fallback on HTTP 403): HLS m3u8 / m4a audio streams
         attempts = [
             ("bestaudio/best", None),
@@ -529,6 +542,8 @@ def fetch_youtube_audio(
                 "-f", fmt_spec,
                 "-o", output_tmpl,
             ]
+            if cookies_path:
+                cmd.extend(["--cookies", str(cookies_path)])
             if extractor_args:
                 cmd.extend(["--extractor-args", extractor_args])
                 if progress_cb:
@@ -576,6 +591,12 @@ def fetch_youtube_audio(
                 break
 
         if last_error:
+            if "confirm you" in last_error.lower() and "not a bot" in last_error.lower():
+                raise RuntimeError(
+                    "YouTube requested sign-in verification from this server IP. "
+                    "Set YOUTUBE_COOKIES in your Render environment variables (using your exported Netscape cookies.txt), "
+                    "or run ./start.sh locally / upload an audio file."
+                )
             raise RuntimeError(f"Could not download from YouTube: {last_error}")
 
         # Locate downloaded audio file and metadata json
