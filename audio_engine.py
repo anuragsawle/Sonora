@@ -516,9 +516,10 @@ def fetch_youtube_audio(
             except Exception:
                 pass
 
-        # Attempt 1: bestaudio; Attempt 2 (fallback on HTTP 403): HLS m3u8 / m4a audio streams
+        # Attempt 1: bestaudio; Attempt 2/3 (fallback on 403 or format unavailable): web_safari/web (supports cookies) and android_vr/ios HLS
         attempts = [
             ("bestaudio/best", None),
+            ("234/233/140/251/bestaudio/best", "youtube:player_client=web_safari,web,default"),
             ("234/233/140/bestaudio/best", "youtube:player_client=android_vr,web_safari,ios,default"),
         ]
         last_error = ""
