@@ -544,6 +544,10 @@ def fetch_youtube_audio(
             ]
             if cookies_path:
                 cmd.extend(["--cookies", str(cookies_path)])
+            if shutil.which("deno"):
+                cmd.extend(["--js-runtimes", "deno"])
+            elif shutil.which("node"):
+                cmd.extend(["--js-runtimes", "node"])
             if extractor_args:
                 cmd.extend(["--extractor-args", extractor_args])
                 if progress_cb:
