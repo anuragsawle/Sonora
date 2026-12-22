@@ -2,7 +2,7 @@ FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \
     PYTHONUNBUFFERED=1 \
-    HOST=0.0.0.0 \
+    SONORA_HOST=0.0.0.0 \
     PORT=8765
 
 RUN apt-get update \
@@ -21,4 +21,4 @@ RUN mkdir -p data/tracks data/exports
 
 EXPOSE 8765
 
-CMD ["python", "server.py"]
+CMD ["sh", "-c", "HOST=0.0.0.0 SONORA_HOST=0.0.0.0 python server.py"]

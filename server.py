@@ -490,10 +490,17 @@ def _find_free_port(host: str = "127.0.0.1", preferred: int = 8765) -> int:
 
 
 def main() -> None:
-    host = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
     preferred_port = int(os.environ.get("PORT", "8765"))
+    default_host = "0.0.0.0" if "PORT" in os.environ else "127.0.0.1"
+    host = (os.environ.get("SONORA_HOST") or os.environ.get("HOST") or default_host).strip() or default_host
     port = preferred_port if "PORT" in os.environ else _find_free_port(host, preferred_port)
-    server = ThreadingHTTPServer((host, port), SongEditorHandler)
+    try:
+        server = ThreadingHTTPServer((host, port), SongEditorHandler)
+    except OSError as exc:
+        print(f"Warning: could not bind ({host}, {port}): {exc}; falling back to 0.0.0.0:{preferred_port}")
+        host = "0.0.0.0"
+        port = preferred_port
+        server = ThreadingHTTPServer((host, port), SongEditorHandler)
     actual_port = server.server_address[1]
     sys_status = audio_engine.get_system_status()
     print(f"Sonora Song Editor running at http://{host}:{actual_port}")

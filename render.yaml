@@ -8,3 +8,5 @@ services:
     envVars:
       - key: HOST
         value: 0.0.0.0
+      - key: SONORA_HOST
+        value: 0.0.0.0
