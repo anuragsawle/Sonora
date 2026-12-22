@@ -1,0 +1,82 @@
+
+name: Deploy Sonora Frontend
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: github-pages
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Prepare website
+        run: |
+          mkdir -p _site
+          cp -R static/. _site/
+          touch _site/.nojekyll
+
+          python - <<'PY'
+          from pathlib import Path
+          import re
+
+          for name in ["index.html", "guide.html"]:
+              p = Path("_site") / name
+              html = p.read_text(encoding="utf-8")
+
+              html = re.sub(
+                  r'((?:href|src)=["\'])/(?!/)',
+                  r'\1./',
+                  html
+              )
+
+              notice = """
+              <div style="padding:12px;margin:12px;
+              background:#fff4dc;color:#63491d;
+              border-radius:10px;font:14px sans-serif">
+              <b>Static Preview:</b> YouTube fetching,
+              uploads, track storage and audio export
+              require the Python backend and are unavailable
+              on GitHub Pages.
+              </div>
+              """
+
+              html = re.sub(
+                  r'(<body\\b[^>]*>)',
+                  lambda m: m.group(1) + notice,
+                  html,
+                  count=1,
+                  flags=re.I
+              )
+
+              p.write_text(html, encoding="utf-8")
+          PY
+
+      - name: Configure Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload website
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: _site
+
+      - name: Deploy website
+        id: deployment
+        uses: actions/deploy-pages@v4
