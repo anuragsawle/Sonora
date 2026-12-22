@@ -179,6 +179,15 @@
 
   function initReveals() {
     const els = document.querySelectorAll(".reveal");
+    const revealVisibleNow = () => {
+      const vh = window.innerHeight || 800;
+      els.forEach((e) => {
+        const r = e.getBoundingClientRect();
+        if (r.top < vh * 0.98) e.classList.add("visible");
+      });
+    };
+    revealVisibleNow();
+
     if (!("IntersectionObserver" in window)) {
       els.forEach((e) => e.classList.add("visible"));
       return;
@@ -192,9 +201,11 @@
           }
         }
       },
-      { threshold: 0.12 }
+      { threshold: 0.02 }
     );
-    els.forEach((e) => io.observe(e));
+    els.forEach((e) => {
+      if (!e.classList.contains("visible")) io.observe(e);
+    });
   }
 
   function initCopyButtons() {

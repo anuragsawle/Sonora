@@ -583,9 +583,17 @@ code {
 .guide-cta p { margin: 0; font-size: 13px; color: var(--text-2); }
 
 @media (max-width: 860px) {
-  .guide-hero, .steps-grid, .guide-split { grid-template-columns: 1fr; }
+  .guide-main { padding: 24px 16px 48px; gap: 40px; overflow-x: clip; }
+  .guide-hero, .steps-grid, .guide-split { grid-template-columns: 1fr; gap: 24px; }
+  .hero-copy, .demo-console, .step-card, .guide-box, .faq-item { min-width: 0; }
   .hero-copy h1 { font-size: 32px; }
   .demo-curve-tabs { grid-template-columns: repeat(2, 1fr); }
-  .guide-cta { flex-direction: column; align-items: flex-start; }
+  .demo-clip-name { font-size: 10px; }
+  .mini-seq-demo { flex-wrap: wrap; }
+  .mini-tile { min-width: 84px; }
+  .format-row { flex-wrap: wrap; }
+  .fmt-desc { text-align: left; }
+  .guide-cta { flex-direction: column; align-items: flex-start; padding: 20px; }
   .topbar-actions a[href^="#"] { display: none; }
+  .topbar-actions { width: auto; }
 }

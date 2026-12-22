@@ -858,7 +858,8 @@ input[type="range"]::-webkit-slider-thumb:hover { background-color: var(--text-1
   margin-bottom: 16px;
   flex-wrap: wrap;
 }
-.inspector-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.inspector-title-wrap { display: flex; align-items: center; gap: 12px; min-width: 0; max-width: 100%; flex: 1 1 auto; }
+.inspector-title-wrap > div { min-width: 0; flex: 1; }
 .clip-color-dot { width: 8px; height: 8px; border-radius: 50%; background-color: var(--accent); flex-shrink: 0; }
 .inspector-title-wrap h3 {
   margin: 0 0 2px;
@@ -868,7 +869,12 @@ input[type="range"]::-webkit-slider-thumb:hover { background-color: var(--text-1
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
-  max-width: 460px;
+  max-width: 100%;
+}
+.inspector-title-wrap .meta-mono {
+  display: block;
+  white-space: normal;
+  word-break: break-word;
 }
 .inspector-head-actions { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 
@@ -1394,4 +1400,56 @@ kbd {
   .tp-left { display: none; }
   .tp-center { justify-content: flex-start; gap: 4px; }
   .beat-bars, .tp-divider { display: none; }
+}
+
+@media (max-width: 640px) {
+  .app-shell { padding-bottom: 64px; overflow-x: clip; }
+  .topbar {
+    height: auto;
+    padding: 12px 16px;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .brand-sep, .brand-sub { display: none; }
+  .topbar-actions {
+    width: 100%;
+    flex-wrap: wrap;
+    gap: 8px;
+  }
+  .topbar-actions .btn {
+    height: 32px;
+    padding: 0 10px;
+    font-size: 12px;
+    flex: 0 1 auto;
+  }
+  .topbar-actions .btn-primary { margin-left: auto; }
+
+  .panel { padding: 16px; }
+  .section-head { flex-direction: column; gap: 12px; }
+  .url-rows-header { display: none; }
+  .url-row {
+    grid-template-columns: 1fr 1fr 36px;
+    gap: 8px;
+  }
+  .url-row .url-link-input { grid-column: 1 / -1; }
+
+  .crossfade-global {
+    width: 100%;
+    flex-wrap: wrap;
+    padding: 8px 12px;
+  }
+  #globalCrossfadeSlider { flex: 1; min-width: 80px; }
+
+  .inspector-controls { grid-template-columns: 1fr; }
+  .nudge-row { flex-wrap: wrap; gap: 6px; }
+  .nudge-btn { padding: 0 6px; }
+  .time-input { min-width: 72px; }
+
+  .transport-bar {
+    grid-template-columns: 1fr;
+    justify-items: center;
+    padding: 0 12px;
+  }
+  .tp-right { display: none; }
+  .tp-center { width: 100%; justify-content: center; gap: 4px; }
 }
