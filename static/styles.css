@@ -45,6 +45,7 @@
   /* Type */
   --font-sans: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --font-brand: "Fraunces", Georgia, serif;
 
   /* Motion */
   --ease: cubic-bezier(0.22, 1, 0.36, 1);
@@ -116,10 +117,23 @@ button, input, select, textarea { font-family: inherit; font-size: inherit; colo
   flex-shrink: 0;
 }
 .brand-name {
-  font-size: 16px;
+  font-family: var(--font-brand);
+  font-size: 22px;
   font-weight: 600;
   line-height: 1;
+  letter-spacing: 0.02em;
   color: var(--text-1);
+  display: inline-flex;
+  align-items: baseline;
+  gap: 6px;
+  white-space: nowrap;
+}
+.brand-by {
+  font-family: var(--font-sans);
+  font-size: 13px;
+  font-weight: 400;
+  letter-spacing: 0;
+  color: var(--text-2);
 }
 .brand-sep { color: var(--text-3); font-size: 14px; }
 .brand-sub { color: var(--text-2); font-size: 13px; white-space: nowrap; }
