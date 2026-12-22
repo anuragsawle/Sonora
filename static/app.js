@@ -27,6 +27,7 @@
 
   const STORAGE_KEY = "sonora_project_v1";
   const API_STORAGE_KEY = "sonora_api_base";
+  const DEFAULT_GITHUB_PAGES_API = "https://sonora-ls3l.onrender.com";
 
   function resolveInitialApiBase() {
     try {
@@ -36,7 +37,12 @@
         localStorage.setItem(API_STORAGE_KEY, fromQuery);
         return fromQuery;
       }
-      return (localStorage.getItem(API_STORAGE_KEY) || "").trim().replace(/\/+$/, "");
+      const saved = (localStorage.getItem(API_STORAGE_KEY) || "").trim().replace(/\/+$/, "");
+      if (saved) return saved;
+      if (window.location.hostname.endsWith("github.io")) {
+        return DEFAULT_GITHUB_PAGES_API;
+      }
+      return "";
     } catch (_) {
       return "";
     }

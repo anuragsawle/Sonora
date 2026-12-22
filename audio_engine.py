@@ -89,17 +89,22 @@ def get_system_status() -> dict:
     ytdlp_ok = False
     ytdlp_version = None
     try:
-        proc = subprocess.run(
-            [sys.executable, "-m", "yt_dlp", "--version"],
-            capture_output=True,
-            text=True,
-            timeout=5,
-        )
-        if proc.returncode == 0 and proc.stdout:
-            ytdlp_ok = True
-            ytdlp_version = proc.stdout.strip()
+        import yt_dlp.version  # fast in-process check (avoids 5s cold subprocess on low-CPU containers)
+        ytdlp_ok = True
+        ytdlp_version = getattr(yt_dlp.version, "__version__", None) or "installed"
     except Exception:
-        ytdlp_ok = False
+        try:
+            proc = subprocess.run(
+                [sys.executable, "-m", "yt_dlp", "--version"],
+                capture_output=True,
+                text=True,
+                timeout=15,
+            )
+            if proc.returncode == 0 and proc.stdout:
+                ytdlp_ok = True
+                ytdlp_version = proc.stdout.strip()
+        except Exception:
+            ytdlp_ok = False
 
     return {
         "ffmpeg": {
