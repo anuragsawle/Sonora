@@ -392,12 +392,11 @@
     } catch (_) {}
   }
 
-  function addTrackToTimeline(track, selectNew = false, overrideStart = null, overrideEnd = null) {
+  function addTrackToTimeline(track, selectNew = false, overrideStart = null, overrideEnd = null, batchMeta = null) {
     if (track && track.id) {
       state.tracks.set(track.id, track);
       $("libraryCount").textContent = String(state.tracks.size);
     }
-    const colorIdx = state.clips.length % PALETTE.length;
     const rawStart = overrideStart !== null && overrideStart !== undefined
       ? Number(overrideStart)
       : (track.requestedStart !== null && track.requestedStart !== undefined ? Number(track.requestedStart) : 0);
@@ -414,9 +413,26 @@
       volume: 1.0,
       fadeIn: 0.0,
       fadeOut: 0.0,
-      colorIdx,
+      colorIdx: state.clips.length % PALETTE.length,
+      batchId: batchMeta?.batchId || null,
+      batchOrder: Number.isFinite(batchMeta?.batchOrder) ? batchMeta.batchOrder : null,
     };
-    state.clips.push(clip);
+
+    // Preserve exact pasted/entered sequence when multiple links finish out of order
+    let insertIdx = state.clips.length;
+    if (clip.batchId && clip.batchOrder !== null) {
+      const laterIdx = state.clips.findIndex(
+        (c) => c.batchId === clip.batchId && c.batchOrder !== null && c.batchOrder > clip.batchOrder
+      );
+      if (laterIdx !== -1) {
+        insertIdx = laterIdx;
+      }
+    }
+    state.clips.splice(insertIdx, 0, clip);
+    // Keep alternating Lane A / Lane B colors clean
+    state.clips.forEach((c, idx) => {
+      c.colorIdx = idx % PALETTE.length;
+    });
     syncTransitionsArray();
     if (selectNew || !state.selectedClipId) {
       state.selectedClipId = clip.clipId;
@@ -1594,7 +1610,10 @@
           state.seenJobTracks.add(j.id);
           const reqStart = j.requestedStart ?? j.track.requestedStart ?? null;
           const reqEnd = j.requestedEnd ?? j.track.requestedEnd ?? null;
-          addTrackToTimeline(j.track, false, reqStart, reqEnd);
+          addTrackToTimeline(j.track, false, reqStart, reqEnd, {
+            batchId: j.batchId || null,
+            batchOrder: j.batchOrder ?? null,
+          });
           const trimNote = (reqStart !== null || reqEnd !== null)
             ? ` (trimmed ${fmtTime(reqStart || 0)} → ${reqEnd !== null ? fmtTime(reqEnd) : fmtTime(j.track.duration)})`
             : "";

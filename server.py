@@ -371,7 +371,8 @@ class SongEditorHandler(BaseHTTPRequestHandler):
 
             created_jobs = []
             now = time.time()
-            for it in items:
+            batch_id = f"bat_{uuid.uuid4().hex[:8]}"
+            for order_idx, it in enumerate(items):
                 job_id = f"job_{uuid.uuid4().hex[:10]}"
                 s_sec = it["start"]
                 e_sec = it["end"]
@@ -382,6 +383,8 @@ class SongEditorHandler(BaseHTTPRequestHandler):
                     range_note = f" ({s_lbl} → {e_lbl})"
                 job = {
                     "id": job_id,
+                    "batchId": batch_id,
+                    "batchOrder": order_idx,
                     "url": it["url"],
                     "requestedStart": s_sec,
                     "requestedEnd": e_sec,
