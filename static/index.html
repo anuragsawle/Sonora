@@ -1,0 +1,454 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Sonora — Song Editor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Header: quiet chrome, one primary action -->
+    <header class="topbar">
+      <div class="brand">
+        <svg class="brand-glyph" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M2 10h2M6 6v8M10 3v14M14 7v6M18 10h0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">Sonora</span>
+        <span class="brand-sep" aria-hidden="true">/</span>
+        <span class="brand-sub">Song editor</span>
+      </div>
+
+      <div class="status-group" id="statusPills">
+        <span class="status-item" id="ffmpegPill" title="FFmpeg status"><span class="dot"></span>FFmpeg</span>
+        <span class="status-item" id="ytdlpPill" title="yt-dlp status"><span class="dot"></span>yt-dlp</span>
+      </div>
+
+      <nav class="topbar-actions" aria-label="Workspace actions">
+        <a class="btn btn-ghost" href="/guide.html" title="How to use Sonora">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="5.5"/><path d="M8 7.5v3.5M8 5.2v.1"/></svg>
+          <span>How to use</span>
+        </a>
+        <button class="btn btn-secondary" id="btnToggleImporter" title="Add YouTube links">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 3.5v9M3.5 8h9"/></svg>
+          <span>YouTube links</span>
+        </button>
+        <button class="btn btn-secondary" id="btnUploadTrigger" title="Import local audio files">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 10.5v-7M5 6.5l3-3 3 3M3 12.5h10"/></svg>
+          <span>Upload</span>
+        </button>
+        <input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.webm,.mp4" multiple hidden />
+        <button class="btn btn-secondary" id="btnLibrary" title="Saved tracks">
+          <span>Library</span>
+          <span class="meta-count" id="libraryCount">0</span>
+        </button>
+        <button class="btn btn-primary" id="btnExport" disabled>Export mix</button>
+      </nav>
+    </header>
+
+    <!-- Main Workspace -->
+    <main class="workspace">
+      <!-- YouTube Importer & Local Dropzone -->
+      <section class="panel importer-panel" id="importerPanel">
+        <div class="importer-grid">
+          <div class="importer-left">
+            <div class="section-head">
+              <div>
+                <h2>Import audio</h2>
+                <p class="section-note">Paste YouTube links with optional start and end times. Full audio is kept so trims stay editable</p>
+              </div>
+              <div class="segmented" role="group" aria-label="Input mode">
+                <button type="button" class="seg-btn active" id="btnModeRows">Rows</button>
+                <button type="button" class="seg-btn" id="btnModeBulk">Bulk paste</button>
+              </div>
+            </div>
+
+            <!-- Per-Link Rows -->
+            <div id="urlRowsWrap">
+              <div class="url-rows-header">
+                <span>YouTube URL</span>
+                <span>Start</span>
+                <span>End</span>
+                <span></span>
+              </div>
+              <div class="url-rows-list" id="urlRowsList"></div>
+            </div>
+
+            <!-- Bulk Paste Mode -->
+            <div id="urlBulkWrap" hidden>
+              <textarea
+                id="youtubeUrlsInput"
+                rows="3"
+                spellcheck="false"
+                placeholder="https://www.youtube.com/watch?v=... 0:30 1:45&#10;https://youtu.be/... 1:10-2:20"
+              ></textarea>
+            </div>
+
+            <div class="importer-actions">
+              <button class="btn btn-primary" id="btnFetchUrls">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M8 2.5v8M5 7.5l3 3 3-3M3 13h10"/></svg>
+                <span>Fetch audio</span>
+              </button>
+              <button type="button" class="btn btn-ghost" id="btnAddUrlRow">Add row</button>
+              <button class="btn btn-ghost" id="btnClearUrls">Clear</button>
+              <label class="inline-check" title="Extends audio before Start and after End so crossfades never eat into your selected lines">
+                <input type="checkbox" id="importCushionCheck" checked />
+                <span>Protect lines with crossfade cushion</span>
+              </label>
+              <span class="meta-mono" id="urlDetectedHint"></span>
+              <button class="btn btn-ghost ml-auto" id="btnHideImporter" hidden>Collapse</button>
+            </div>
+          </div>
+
+          <div class="dropzone" id="dropzone" tabindex="0" role="button" aria-label="Drop audio files here">
+            <svg class="dropzone-icon" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+              <path d="M7.5 14.5V5l8.5-1.5v9.5"/>
+              <circle cx="5.5" cy="14.5" r="2"/>
+              <circle cx="14" cy="13" r="2"/>
+            </svg>
+            <p class="dropzone-title">Drop local audio</p>
+            <p class="dropzone-sub">MP3, WAV, M4A, FLAC, OGG, WebM</p>
+          </div>
+        </div>
+
+        <!-- Active Download Queue -->
+        <div class="jobs-container" id="jobsContainer" hidden>
+          <div class="jobs-header">
+            <span>Queue</span>
+            <button class="text-btn" id="btnClearDoneJobs">Clear finished</button>
+          </div>
+          <div class="jobs-list" id="jobsList"></div>
+        </div>
+      </section>
+
+      <!-- Timeline Arrangement Stage (Moment 1) -->
+      <section class="panel timeline-panel">
+        <div class="timeline-toolbar">
+          <div class="toolbar-group">
+            <h2>Timeline</h2>
+            <span class="meta-mono" id="mixStats">0 songs · 00:00.0</span>
+          </div>
+
+          <div class="toolbar-group crossfade-global">
+            <label class="ctrl-inline-label" for="globalCrossfadeSlider">Crossfade all</label>
+            <input type="range" id="globalCrossfadeSlider" min="0" max="12" step="0.5" value="4" />
+            <span class="meta-mono val-fixed" id="globalCrossfadeVal">4.0s</span>
+            <select id="globalCrossfadeCurve" class="studio-select" title="Default crossfade curve">
+              <option value="equal-power">Equal power</option>
+              <option value="s-curve">S-curve</option>
+              <option value="linear">Linear</option>
+              <option value="exponential">Exponential</option>
+            </select>
+            <button class="btn btn-ghost btn-sm" id="btnApplyGlobalCrossfade">Apply</button>
+            <span class="toolbar-sep" aria-hidden="true"></span>
+            <label class="cushion-toggle" title="Extends audio before Start and after End so crossfades never overlap your selected lyrics">
+              <input type="checkbox" id="toggleCushion" checked />
+              <span>Cushion</span>
+            </label>
+          </div>
+
+          <div class="toolbar-group">
+            <div class="segmented" role="group" aria-label="Timeline zoom">
+              <button class="seg-btn active" data-zoom="fit">Fit</button>
+              <button class="seg-btn" data-zoom="18">1x</button>
+              <button class="seg-btn" data-zoom="36">2x</button>
+              <button class="seg-btn" data-zoom="72">4x</button>
+            </div>
+            <button class="btn btn-ghost btn-sm danger-hover" id="btnClearTimeline">Clear</button>
+          </div>
+        </div>
+
+        <!-- Empty State (no looping animations) -->
+        <div class="timeline-empty" id="timelineEmpty">
+          <div class="empty-ruler" aria-hidden="true">
+            <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          </div>
+          <h3>No clips on the timeline</h3>
+          <p>Fetch audio from YouTube or drop local files to trim, reorder, and crossfade songs into one export.</p>
+        </div>
+
+        <!-- A/B Lanes Canvas -->
+        <div class="timeline-viewport" id="timelineViewport" hidden>
+          <div class="timeline-track-area" id="timelineTrackArea">
+            <div class="time-ruler" id="timeRuler"></div>
+            <div class="lanes-stack" id="lanesStack">
+              <div class="lane lane-a" id="laneA"><span class="lane-label">A</span></div>
+              <div class="lane lane-b" id="laneB"><span class="lane-label">B</span></div>
+              <div class="crossfade-overlay-layer" id="crossfadeLayer"></div>
+            </div>
+            <div class="playhead" id="playhead" style="left: 0px;">
+              <div class="playhead-cap"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- Ordered Track Strip -->
+        <div class="sequence-strip" id="sequenceStrip" hidden>
+          <div class="sequence-hint">Drag clips to reorder, or select a transition to edit its crossfade</div>
+          <div class="sequence-row" id="sequenceRow"></div>
+        </div>
+      </section>
+
+      <!-- Waveform Trimmer Stage (Moment 2) -->
+      <section class="panel inspector-panel" id="inspectorPanel">
+        <div class="inspector-empty" id="inspectorEmpty">
+          Select a clip on the timeline to trim start and end points, adjust level, or preview transitions
+        </div>
+
+        <div class="inspector-body" id="inspectorBody" hidden>
+          <div class="inspector-head">
+            <div class="inspector-title-wrap">
+              <span class="clip-color-dot" id="inspColorDot"></span>
+              <div>
+                <h3 id="inspTitle">Track</h3>
+                <span class="meta-mono" id="inspSubtitle">Original 00:00.0 · Trimmed 00:00.0</span>
+              </div>
+            </div>
+
+            <div class="inspector-head-actions">
+              <button class="btn btn-secondary btn-sm" id="btnPreviewClip">
+                <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 3.5l7 4.5-7 4.5v-9z"/></svg>
+                <span>Play clip</span>
+              </button>
+              <button class="btn btn-ghost btn-sm" id="btnPreviewOutXf">Preview transition</button>
+              <button class="btn btn-ghost btn-sm" id="btnDuplicateClip">Duplicate</button>
+              <button class="btn btn-ghost btn-sm" id="btnResetTrim">Reset</button>
+              <button class="btn btn-ghost btn-sm danger-hover" id="btnRemoveClip">Remove</button>
+            </div>
+          </div>
+
+          <div class="waveform-editor-wrap" id="waveformWrap">
+            <canvas id="trimCanvas"></canvas>
+            <div class="trim-tooltip" id="trimTooltip" hidden>00:00.0</div>
+          </div>
+
+          <div class="inspector-controls">
+            <div class="ctrl-card">
+              <div class="ctrl-label">Trim start</div>
+              <div class="nudge-row">
+                <button class="nudge-btn" data-nudge="start" data-delta="-0.5">-0.5</button>
+                <button class="nudge-btn" data-nudge="start" data-delta="-0.1">-0.1</button>
+                <input type="text" class="time-input" id="inputStartTime" value="00:00.0" />
+                <button class="nudge-btn" data-nudge="start" data-delta="0.1">+0.1</button>
+                <button class="nudge-btn" data-nudge="start" data-delta="0.5">+0.5</button>
+                <button class="nudge-btn set-btn" id="btnSetStartNow" title="Set start at playhead">Set</button>
+              </div>
+            </div>
+
+            <div class="ctrl-card">
+              <div class="ctrl-label">Trim end</div>
+              <div class="nudge-row">
+                <button class="nudge-btn" data-nudge="end" data-delta="-0.5">-0.5</button>
+                <button class="nudge-btn" data-nudge="end" data-delta="-0.1">-0.1</button>
+                <input type="text" class="time-input" id="inputEndTime" value="00:00.0" />
+                <button class="nudge-btn" data-nudge="end" data-delta="0.1">+0.1</button>
+                <button class="nudge-btn" data-nudge="end" data-delta="0.5">+0.5</button>
+                <button class="nudge-btn set-btn" id="btnSetEndNow" title="Set end at playhead">Set</button>
+              </div>
+            </div>
+
+            <div class="ctrl-card slider-card">
+              <div class="ctrl-label">
+                <span>Volume</span>
+                <span class="meta-mono" id="valClipVolume">100%</span>
+              </div>
+              <input type="range" id="sliderClipVolume" min="0" max="150" step="1" value="100" />
+            </div>
+
+            <div class="ctrl-card slider-card">
+              <div class="ctrl-label">
+                <span>Fade in</span>
+                <span class="meta-mono" id="valFadeIn">0.0s</span>
+              </div>
+              <input type="range" id="sliderFadeIn" min="0" max="10" step="0.1" value="0" />
+            </div>
+
+            <div class="ctrl-card slider-card">
+              <div class="ctrl-label">
+                <span>Fade out</span>
+                <span class="meta-mono" id="valFadeOut">0.0s</span>
+              </div>
+              <input type="range" id="sliderFadeOut" min="0" max="10" step="0.1" value="0" />
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <!-- Flush Bottom Transport Bar (no content overlap) -->
+    <footer class="transport-bar" aria-label="Playback transport">
+      <div class="tp-left">
+        <span class="np-dot" id="npDot"></span>
+        <div class="np-meta">
+          <span class="np-title" id="npTitle">No clips loaded</span>
+          <span class="np-sub" id="npSub"><kbd>Space</kbd> play <kbd>←</kbd><kbd>→</kbd> skip</span>
+        </div>
+      </div>
+
+      <div class="tp-center">
+        <button class="icon-btn" id="btnPrevTrack" title="Previous clip">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3.5v9M12.5 3.5L6.5 8l6 4.5v-9z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnStop" title="Stop and rewind">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><rect x="4" y="4" width="8" height="8" rx="1"/></svg>
+        </button>
+        <button class="play-btn" id="btnPlayPause" title="Play or pause (Space)" disabled>
+          <svg class="ico-play" viewBox="0 0 16 16" fill="currentColor"><path d="M5 3l8 5-8 5V3z"/></svg>
+          <svg class="ico-pause" viewBox="0 0 16 16" fill="currentColor"><rect x="4.5" y="3.5" width="2.5" height="9" rx="0.5"/><rect x="9" y="3.5" width="2.5" height="9" rx="0.5"/></svg>
+        </button>
+        <button class="icon-btn" id="btnNextTrack" title="Next clip">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3.5v9M3.5 3.5L9.5 8l-6 4.5v-9z"/></svg>
+        </button>
+        <button class="icon-btn" id="btnLoop" title="Loop mix">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M11 2.5l2.5 2.5-2.5 2.5"/><path d="M2.5 8V7a2 2 0 012-2h9"/><path d="M5 13.5L2.5 11 5 8.5"/><path d="M13.5 8v1a2 2 0 01-2 2h-9"/></svg>
+        </button>
+
+        <div class="tp-divider" aria-hidden="true"></div>
+
+        <div class="beat-bars" id="beatBars" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <div class="transport-clock">
+          <span id="clockCurrent">00:00.0</span>
+          <span class="clock-sep">/</span>
+          <span id="clockTotal">00:00.0</span>
+        </div>
+      </div>
+
+      <div class="tp-right">
+        <svg class="vol-ico" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 6.5h2.5L9 3.5v9l-3.5-3H3v-3z"/>
+          <path d="M11.5 6a2.8 2.8 0 010 4M13.2 4.3a5.2 5.2 0 010 7.4"/>
+        </svg>
+        <input type="range" id="masterVolumeSlider" min="0" max="100" step="1" value="90" aria-label="Master volume" />
+        <span class="meta-mono val-fixed" id="masterVolumeVal">90%</span>
+      </div>
+    </footer>
+  </div>
+
+  <!-- Transition Popover -->
+  <div class="popover" id="transitionPopover" hidden>
+    <div class="popover-head">
+      <h4 id="xfPopTitle">Transition</h4>
+      <button class="close-x" id="btnCloseXfPop" aria-label="Close">×</button>
+    </div>
+    <p class="popover-sub" id="xfPopSub">Clip A to Clip B</p>
+
+    <div class="xf-preview-svg" id="xfCurveVisual"></div>
+    <div class="xf-cushion-note" id="xfCushionNote"></div>
+
+    <div class="form-row">
+      <label for="xfDurSlider">Duration</label>
+      <span class="meta-mono" id="xfDurVal">4.0s</span>
+    </div>
+    <input type="range" id="xfDurSlider" min="0" max="15" step="0.1" value="4" />
+    <div class="preset-chips">
+      <button class="chip" data-xf="0">Cut</button>
+      <button class="chip" data-xf="1.5">1.5s</button>
+      <button class="chip" data-xf="3">3s</button>
+      <button class="chip" data-xf="4">4s</button>
+      <button class="chip" data-xf="6">6s</button>
+      <button class="chip" data-xf="10">10s</button>
+    </div>
+
+    <div class="form-row mt-12">
+      <label>Curve</label>
+    </div>
+    <div class="curve-grid" id="curveGrid">
+      <button class="curve-opt" data-curve="equal-power">
+        <span class="curve-name">Equal power</span>
+        <span class="curve-desc">Even perceived loudness</span>
+      </button>
+      <button class="curve-opt" data-curve="s-curve">
+        <span class="curve-name">S-curve</span>
+        <span class="curve-desc">Soft ease in and out</span>
+      </button>
+      <button class="curve-opt" data-curve="linear">
+        <span class="curve-name">Linear</span>
+        <span class="curve-desc">Straight ramp</span>
+      </button>
+      <button class="curve-opt" data-curve="exponential">
+        <span class="curve-name">Exponential</span>
+        <span class="curve-desc">Dipped center</span>
+      </button>
+    </div>
+
+    <div class="popover-footer">
+      <button class="btn btn-primary btn-sm w-full" id="btnPreviewThisXf">Preview transition</button>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div class="modal-backdrop" id="exportModal" hidden>
+    <div class="modal">
+      <div class="modal-head">
+        <h3>Export mix</h3>
+        <button class="close-x" id="btnCloseExport" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="export-summary" id="exportSummary"></div>
+
+        <div class="field">
+          <label for="exportTitle">File name</label>
+          <input type="text" id="exportTitle" value="Merged_Mix" placeholder="Merged_Mix" />
+        </div>
+
+        <div class="field-grid">
+          <div class="field">
+            <label for="exportFormat">Format</label>
+            <select id="exportFormat" class="studio-select w-full">
+              <option value="mp3">MP3</option>
+              <option value="m4a">M4A (AAC)</option>
+              <option value="wav">WAV (16-bit PCM)</option>
+            </select>
+          </div>
+          <div class="field" id="bitrateField">
+            <label for="exportBitrate">Bitrate</label>
+            <select id="exportBitrate" class="studio-select w-full">
+              <option value="320k">320 kbps</option>
+              <option value="192k" selected>192 kbps</option>
+              <option value="128k">128 kbps</option>
+            </select>
+          </div>
+        </div>
+
+        <label class="toggle-row">
+          <input type="checkbox" id="exportNormalize" checked />
+          <span>
+            <strong>Normalize loudness (-14 LUFS)</strong>
+            <small>Balances level differences across clips</small>
+          </span>
+        </label>
+
+        <div class="export-result" id="exportResult" hidden></div>
+        <div class="export-error" id="exportError" hidden></div>
+      </div>
+      <div class="modal-footer">
+        <button class="btn btn-ghost" id="btnCancelExport">Close</button>
+        <button class="btn btn-primary" id="btnStartExport">Render file</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Library Modal -->
+  <div class="modal-backdrop" id="libraryModal" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h3>Library</h3>
+        <button class="close-x" id="btnCloseLibrary" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <p class="section-note mb-12">Previously fetched YouTube tracks and local files ready to re-add</p>
+        <div class="library-list" id="libraryList"></div>
+      </div>
+    </div>
+  </div>
+
+  <div class="toast-stack" id="toastStack"></div>
+
+  <script src="/app.js"></script>
+</body>
+</html>

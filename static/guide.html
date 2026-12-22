@@ -1,0 +1,278 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>How to use — Sonora</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="/styles.css" />
+  <link rel="stylesheet" href="/guide.css" />
+</head>
+<body class="guide-body">
+  <header class="topbar">
+    <div class="brand">
+      <a class="brand-link" href="/">
+        <svg class="brand-glyph" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+          <path d="M2 10h2M6 6v8M10 3v14M14 7v6M18 10h0" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+        </svg>
+        <span class="brand-name">Sonora</span>
+      </a>
+      <span class="brand-sep" aria-hidden="true">/</span>
+      <span class="brand-sub">How to use</span>
+    </div>
+
+    <nav class="topbar-actions" aria-label="Guide navigation">
+      <a class="btn btn-ghost" href="#steps">Steps</a>
+      <a class="btn btn-ghost" href="#shortcuts">Shortcuts</a>
+      <a class="btn btn-ghost" href="#faq">FAQ</a>
+      <a class="btn btn-primary" href="/">Open editor</a>
+    </nav>
+  </header>
+
+  <main class="guide-main">
+    <!-- Hero with interactive A/B crossfade demo -->
+    <section class="guide-hero">
+      <div class="hero-copy reveal">
+        <p class="hero-kicker">Quick guide</p>
+        <h1>Trim, order, and blend songs into one continuous mix</h1>
+        <p class="hero-lead">Sonora pulls audio from YouTube links or local files, keeps the full source track so edits stay reversible, and mixes sample-accurate crossfades in MP3, M4A, or WAV.</p>
+        <div class="hero-actions">
+          <a class="btn btn-primary" href="/">Start editing</a>
+          <a class="btn btn-secondary" href="#steps">Read steps</a>
+        </div>
+      </div>
+
+      <!-- Interactive Live Crossfade Visualizer -->
+      <div class="demo-console reveal" data-delay="1">
+        <div class="demo-head">
+          <span class="demo-title">Interactive crossfade preview</span>
+          <span class="meta-mono" id="demoDurLabel">4.0s · Equal power</span>
+        </div>
+
+        <div class="demo-stage">
+          <div class="demo-lanes-wrap" id="demoLanesWrap">
+            <div class="demo-lane demo-lane-a">
+              <span class="lane-tag">A</span>
+              <div class="demo-clip demo-clip-a" id="demoClipA">
+                <span class="demo-clip-name">Track 1 — Verse &amp; Chorus</span>
+                <div class="demo-wave" id="demoWaveA" aria-hidden="true"></div>
+              </div>
+            </div>
+            <div class="demo-lane demo-lane-b">
+              <span class="lane-tag">B</span>
+              <div class="demo-clip demo-clip-b" id="demoClipB">
+                <span class="demo-clip-name">Track 2 — Opening Hook</span>
+                <div class="demo-wave" id="demoWaveB" aria-hidden="true"></div>
+              </div>
+            </div>
+
+            <div class="demo-xf-zone" id="demoXfZone">
+              <svg class="demo-xf-svg" id="demoXfSvg" viewBox="0 0 200 100" preserveAspectRatio="none"></svg>
+            </div>
+            <div class="demo-playhead" id="demoPlayhead"></div>
+          </div>
+        </div>
+
+        <div class="demo-controls">
+          <div class="demo-curve-tabs" role="group" aria-label="Crossfade curve">
+            <button type="button" class="demo-tab active" data-curve="equal-power">Equal power</button>
+            <button type="button" class="demo-tab" data-curve="s-curve">S-curve</button>
+            <button type="button" class="demo-tab" data-curve="linear">Linear</button>
+            <button type="button" class="demo-tab" data-curve="exponential">Exponential</button>
+          </div>
+
+          <div class="demo-bottom-row">
+            <label class="demo-slider-wrap" for="demoXfSlider">
+              <span>Overlap</span>
+              <input type="range" id="demoXfSlider" min="0" max="10" step="0.5" value="4" />
+            </label>
+            <button type="button" class="btn btn-secondary btn-sm" id="btnPlayDemo">
+              <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linejoin="round"><path d="M5 3.5l7 4.5-7 4.5v-9z"/></svg>
+              <span>Play demo</span>
+            </button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 4 Illustrated Steps -->
+    <section class="guide-section" id="steps">
+      <div class="guide-section-head reveal">
+        <h2>Four steps from links to final mix</h2>
+        <p>Every action runs locally on your machine using bundled FFmpeg and yt-dlp.</p>
+      </div>
+
+      <div class="steps-grid">
+        <!-- Step 1 -->
+        <article class="step-card reveal" data-delay="0">
+          <div class="step-num">01</div>
+          <h3>Paste YouTube links with start and end times</h3>
+          <p>Drop one or more YouTube, youtu.be, YouTube Music, or Shorts links into Rows mode and add optional timestamps like <code>0:30</code> and <code>1:45</code>. You can reuse the same URL twice with different ranges to pull both a chorus and an outro.</p>
+
+          <div class="code-sample">
+            <div class="code-sample-head">
+              <span>Bulk paste format</span>
+              <button type="button" class="copy-btn" data-copy="https://youtu.be/VIDEO_1 0:30 1:45&#10;https://youtu.be/VIDEO_2 1:10-2:20&#10;https://music.youtube.com/watch?v=VIDEO_3">Copy</button>
+            </div>
+            <pre><code>https://youtu.be/VIDEO_1 0:30 1:45
+https://youtu.be/VIDEO_2 1:10-2:20
+https://music.youtube.com/watch?v=VIDEO_3</code></pre>
+          </div>
+        </article>
+
+        <!-- Step 2 -->
+        <article class="step-card reveal" data-delay="1">
+          <div class="step-num">02</div>
+          <h3>Trim accurately on the waveform</h3>
+          <p>Click any clip on the timeline to open its full waveform below. Drag the start and end handles directly, nudge in <code>0.1s</code> or <code>0.5s</code> steps, or press <strong>Set</strong> to lock the cut point to the current playhead.</p>
+
+          <div class="mini-trim-demo" aria-hidden="true">
+            <div class="mini-trim-cut left"></div>
+            <div class="mini-trim-active">
+              <div class="mini-handle left"></div>
+              <div class="mini-bars" id="miniTrimBars"></div>
+              <div class="mini-handle right"></div>
+            </div>
+            <div class="mini-trim-cut right"></div>
+          </div>
+          <div class="mini-trim-meta">
+            <span>Start 00:30.0</span>
+            <span>End 01:45.0</span>
+          </div>
+        </article>
+
+        <!-- Step 3 -->
+        <article class="step-card reveal" data-delay="2">
+          <div class="step-num">03</div>
+          <h3>Reorder clips and dial in crossfades</h3>
+          <p>Drag clip tiles in the sequence strip (or use the arrow buttons) to change song order. Click any transition badge between two tracks to customize its duration (<code>0–15s</code>) and fade curve, or apply one setting across the whole mix.</p>
+
+          <div class="mini-seq-demo" aria-hidden="true">
+            <div class="mini-tile tile-a">
+              <span class="tile-dot"></span>
+              <span>Song 1</span>
+            </div>
+            <span class="mini-xf">4.0s</span>
+            <div class="mini-tile tile-b">
+              <span class="tile-dot"></span>
+              <span>Song 2</span>
+            </div>
+            <span class="mini-xf">3.0s</span>
+            <div class="mini-tile tile-c">
+              <span class="tile-dot"></span>
+              <span>Song 3</span>
+            </div>
+          </div>
+        </article>
+
+        <!-- Step 4 -->
+        <article class="step-card reveal" data-delay="3">
+          <div class="step-num">04</div>
+          <h3>Normalize loudness and export</h3>
+          <p>Turn on <strong>Normalize loudness (-14 LUFS)</strong> so quieter and louder YouTube rips sit at the same level, then render directly to MP3, M4A (AAC), or lossless 16-bit WAV.</p>
+
+          <div class="format-list">
+            <div class="format-row">
+              <span class="fmt-name">MP3</span>
+              <span class="fmt-desc">128 / 192 / 320 kbps · Best for sharing</span>
+            </div>
+            <div class="format-row">
+              <span class="fmt-name">M4A (AAC)</span>
+              <span class="fmt-desc">Compact high quality · Video editors &amp; Apple</span>
+            </div>
+            <div class="format-row">
+              <span class="fmt-name">WAV</span>
+              <span class="fmt-desc">Uncompressed 44.1 kHz 16-bit PCM</span>
+            </div>
+          </div>
+        </article>
+      </div>
+    </section>
+
+    <!-- Keyboard Shortcuts & Local Launch -->
+    <section class="guide-section guide-split" id="shortcuts">
+      <div class="guide-box reveal">
+        <h2>Keyboard shortcuts</h2>
+        <div class="shortcut-list">
+          <div class="shortcut-row">
+            <span>Play or pause mix</span>
+            <span><kbd>Space</kbd></span>
+          </div>
+          <div class="shortcut-row">
+            <span>Skip back 2 seconds</span>
+            <span><kbd>←</kbd></span>
+          </div>
+          <div class="shortcut-row">
+            <span>Skip forward 2 seconds</span>
+            <span><kbd>→</kbd></span>
+          </div>
+          <div class="shortcut-row">
+            <span>Fetch entered YouTube links</span>
+            <span><kbd>⌘</kbd> <kbd>Enter</kbd></span>
+          </div>
+          <div class="shortcut-row">
+            <span>Close popover or modal</span>
+            <span><kbd>Esc</kbd></span>
+          </div>
+        </div>
+      </div>
+
+      <div class="guide-box reveal" data-delay="1">
+        <h2>Run locally with YouTube access</h2>
+        <p class="section-note">Launch Sonora from Terminal so <code>yt-dlp</code> has direct internet access and stays running independently of editor restarts.</p>
+        <div class="code-sample mt-16">
+          <div class="code-sample-head">
+            <span>Terminal</span>
+            <button type="button" class="copy-btn" data-copy="./song-editor/start.sh">Copy</button>
+          </div>
+          <pre><code>./song-editor/start.sh</code></pre>
+        </div>
+        <p class="guide-note">Exported files are saved inside <code>song-editor/data/exports/</code> and cached tracks live in <code>song-editor/data/tracks/</code>.</p>
+      </div>
+    </section>
+
+    <!-- FAQ -->
+    <section class="guide-section" id="faq">
+      <div class="guide-section-head reveal">
+        <h2>Common questions</h2>
+      </div>
+
+      <div class="faq-list">
+        <details class="faq-item reveal">
+          <summary>How does Crossfade cushion protect my lyrics?</summary>
+          <p>When <strong>Cushion</strong> is enabled (on by default), Sonora automatically extends audio slightly outside your entered Start and End times (using the extra source song before Start and after End) so the fade-out and fade-in happen on the cushion instead of cutting into your selected lines.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Why does Sonora download the full song when I enter start and end times?</summary>
+          <p>Keeping the full decoded WAV cached locally prevents broken keyframe cuts on YouTube streams and lets you nudge your trim handles wider later without downloading the track again.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Which crossfade curve should I pick?</summary>
+          <p><strong>Equal power</strong> is the default because it maintains steady perceived volume across the overlap. Try <strong>S-curve</strong> for soft ballads and vocals, <strong>Linear</strong> for simple fades, or <strong>Exponential</strong> when you want a gentle dip in the center.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Can I use the same YouTube link twice in one mix?</summary>
+          <p>Yes. Add the same URL on two rows with different start and end times — or import it once and click <strong>Duplicate</strong> inside the waveform trimmer.</p>
+        </details>
+        <details class="faq-item reveal">
+          <summary>Why did a YouTube link show an error?</summary>
+          <p>Private, age-restricted, live, or region-blocked videos cannot be downloaded by yt-dlp. The exact reason appears directly on the queue card so you can try an alternate upload or drop a local audio file instead.</p>
+        </details>
+      </div>
+    </section>
+
+    <!-- Final CTA -->
+    <section class="guide-cta reveal">
+      <div>
+        <h2>Ready to build your mix?</h2>
+        <p>Your timeline layout, trims, and crossfades save automatically in your browser.</p>
+      </div>
+      <a class="btn btn-primary" href="/">Open Sonora editor</a>
+    </section>
+  </main>
+
+  <script src="/guide.js"></script>
+</body>
+</html>
