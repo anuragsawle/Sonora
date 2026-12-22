@@ -5,8 +5,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
     SONORA_HOST=0.0.0.0 \
     PORT=8765
 
+COPY --from=denoland/deno:bin /deno /usr/local/bin/deno
+
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends ffmpeg ca-certificates nodejs \
+    && apt-get install -y --no-install-recommends ffmpeg ca-certificates \
     && rm -rf /var/lib/apt/lists/*
 
 WORKDIR /app
