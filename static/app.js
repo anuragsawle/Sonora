@@ -26,6 +26,28 @@
   };
 
   const STORAGE_KEY = "sonora_project_v1";
+  const API_STORAGE_KEY = "sonora_api_base";
+
+  function resolveInitialApiBase() {
+    try {
+      const qs = new URLSearchParams(window.location.search);
+      const fromQuery = (qs.get("api") || "").trim().replace(/\/+$/, "");
+      if (fromQuery) {
+        localStorage.setItem(API_STORAGE_KEY, fromQuery);
+        return fromQuery;
+      }
+      return (localStorage.getItem(API_STORAGE_KEY) || "").trim().replace(/\/+$/, "");
+    } catch (_) {
+      return "";
+    }
+  }
+
+  function apiUrl(path) {
+    if (!path) return state.apiBase;
+    if (/^https?:\/\//i.test(path)) return path;
+    const cleanPath = path.startsWith("/") ? path : `/${path}`;
+    return `${state.apiBase}${cleanPath}`;
+  }
 
   const state = {
     tracks: new Map(),      // trackId -> metadata + peaks[]
@@ -61,6 +83,7 @@
     seenJobTracks: new Set(),
     pollTimer: null,
     importMode: "rows",     // "rows" | "bulk"
+    apiBase: resolveInitialApiBase(),
 
     // Drag states
     dragSeqIndex: null,
@@ -309,22 +332,36 @@
 
   // ---------- API ----------
   async function loadSystemStatus() {
+    const ff = $("ffmpegPill");
+    const yt = $("ytdlpPill");
     try {
-      const res = await fetch("/api/status");
+      const res = await fetch(apiUrl("/api/status"));
+      const ct = res.headers.get("content-type") || "";
+      if (!res.ok || !ct.includes("application/json")) {
+        throw new Error("Backend not reachable");
+      }
       const data = await res.json();
-      const ff = $("ffmpegPill");
-      const yt = $("ytdlpPill");
       ff.className = `status-item ${data.ffmpeg?.available ? "ok" : "warn"}`;
       ff.title = data.ffmpeg?.available ? `FFmpeg ready (${data.ffmpeg.bundled ? "bundled" : "system"})` : "FFmpeg missing";
       yt.className = `status-item ${data.ytdlp?.available ? "ok" : "warn"}`;
       yt.title = data.ytdlp?.available ? `yt-dlp ${data.ytdlp.version}` : "yt-dlp missing";
-    } catch (_) {}
+      if ($("backendBanner")) $("backendBanner").hidden = true;
+      return true;
+    } catch (_) {
+      ff.className = "status-item warn";
+      yt.className = "status-item warn";
+      if ($("backendBanner")) {
+        $("backendBanner").hidden = false;
+        if ($("inputApiBase") && state.apiBase) $("inputApiBase").value = state.apiBase;
+      }
+      return false;
+    }
   }
 
   async function ensureTrackPeaks(track) {
     if (Array.isArray(track.peaks) && track.peaks.length > 0) return track.peaks;
     try {
-      const res = await fetch(track.peaksUrl || `/api/peaks/${track.id}`);
+      const res = await fetch(apiUrl(track.peaksUrl || `/api/peaks/${track.id}`));
       if (res.ok) {
         const peaks = await res.json();
         track.peaks = peaks;
@@ -336,14 +373,17 @@
   }
 
   async function loadTracksLibrary() {
-    const res = await fetch("/api/tracks");
-    const data = await res.json();
-    const list = data.tracks || [];
-    state.tracks.clear();
-    for (const t of list) {
-      state.tracks.set(t.id, t);
-    }
-    $("libraryCount").textContent = String(state.tracks.size);
+    try {
+      const res = await fetch(apiUrl("/api/tracks"));
+      if (!res.ok) return;
+      const data = await res.json();
+      const list = data.tracks || [];
+      state.tracks.clear();
+      for (const t of list) {
+        state.tracks.set(t.id, t);
+      }
+      $("libraryCount").textContent = String(state.tracks.size);
+    } catch (_) {}
   }
 
   function addTrackToTimeline(track, selectNew = false, overrideStart = null, overrideEnd = null) {
@@ -406,7 +446,7 @@
 
     const promise = (async () => {
       const ctx = ensureAudioCtx();
-      const res = await fetch(track.audioUrl || `/api/audio/${trackId}`);
+      const res = await fetch(apiUrl(track.audioUrl || `/api/audio/${trackId}`));
       if (!res.ok) throw new Error(`Failed to fetch audio for ${track.title}`);
       const arr = await res.arrayBuffer();
       const buf = await ctx.decodeAudioData(arr);
@@ -1538,7 +1578,7 @@
 
   async function pollJobsOnce() {
     try {
-      const res = await fetch("/api/jobs");
+      const res = await fetch(apiUrl("/api/jobs"));
       if (!res.ok) return;
       const data = await res.json();
       state.jobs = data.jobs || [];
@@ -1620,7 +1660,7 @@
     const btn = $("btnFetchUrls");
     btn.disabled = true;
     try {
-      const res = await fetch("/api/fetch", {
+      const res = await fetch(apiUrl("/api/fetch"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -1649,7 +1689,7 @@
     for (const file of files) {
       toast(`Importing "${file.name}"…`);
       try {
-        const res = await fetch(`/api/upload?filename=${encodeURIComponent(file.name)}`, {
+        const res = await fetch(apiUrl(`/api/upload?filename=${encodeURIComponent(file.name)}`), {
           method: "POST",
           body: file,
         });
@@ -1708,7 +1748,7 @@
     };
 
     try {
-      const res = await fetch("/api/export", {
+      const res = await fetch(apiUrl("/api/export"), {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
@@ -1716,11 +1756,12 @@
       const data = await res.json();
       if (!res.ok) throw new Error(data.error || "Export failed");
 
+      const dlUrl = apiUrl(data.downloadUrl);
       const resultBox = $("exportResult");
       resultBox.innerHTML = `
         <div><strong>Ready:</strong> ${escapeHtml(data.filename)} (${fmtTime(data.duration)} · ${fmtBytes(data.sizeBytes)} · ${data.bitrate})</div>
-        <audio controls preload="metadata" src="${data.downloadUrl}"></audio>
-        <a class="btn btn-primary w-full" href="${data.downloadUrl}?download=1" download="${escapeHtml(data.filename)}">Download ${data.format.toUpperCase()}</a>
+        <audio controls preload="metadata" src="${dlUrl}"></audio>
+        <a class="btn btn-primary w-full" href="${dlUrl}?download=1" download="${escapeHtml(data.filename)}">Download ${data.format.toUpperCase()}</a>
       `;
       resultBox.hidden = false;
       toast("Mix rendered", "success");
@@ -1760,7 +1801,7 @@
           $("libraryModal").hidden = true;
         });
         item.querySelector("[data-lib-del]").addEventListener("click", async () => {
-          await fetch(`/api/tracks/${t.id}`, { method: "DELETE" });
+          await fetch(apiUrl(`/api/tracks/${t.id}`), { method: "DELETE" });
           state.tracks.delete(t.id);
           state.buffers.delete(t.id);
           state.clips = state.clips.filter((c) => c.id !== t.id);
@@ -1838,8 +1879,28 @@
       $("importerPanel").hidden = true;
       state.importerManuallyOpen = false;
     });
+    if ($("btnConnectApi")) {
+      $("btnConnectApi").addEventListener("click", async () => {
+        const raw = ($("inputApiBase")?.value || "").trim().replace(/\/+$/, "");
+        if (!raw) {
+          toast("Paste your backend server URL first (e.g. https://sonora-song-editor.onrender.com)", "error");
+          return;
+        }
+        state.apiBase = raw;
+        try { localStorage.setItem(API_STORAGE_KEY, raw); } catch (_) {}
+        const ok = await loadSystemStatus();
+        if (ok) {
+          await loadTracksLibrary();
+          renderAll();
+          toast("Connected to audio backend", "success");
+        } else {
+          toast("Could not reach /api/status at that URL", "error");
+        }
+      });
+    }
+
     $("btnClearDoneJobs").addEventListener("click", async () => {
-      await fetch("/api/jobs/clear", { method: "POST" });
+      await fetch(apiUrl("/api/jobs/clear"), { method: "POST" });
       pollJobsOnce();
     });
 
@@ -2192,7 +2253,7 @@
     restoreProject();
     // Seed existing ready jobs so they aren't re-added on page refresh
     try {
-      const res = await fetch("/api/jobs");
+      const res = await fetch(apiUrl("/api/jobs"));
       if (res.ok) {
         const data = await res.json();
         state.jobs = data.jobs || [];
