@@ -1,0 +1,10 @@
+services:
+  - type: web
+    name: sonora-song-editor
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    healthCheckPath: /api/status
+    envVars:
+      - key: HOST
+        value: 0.0.0.0

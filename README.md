@@ -37,6 +37,28 @@ Then open **http://127.0.0.1:8765** in Chrome or Safari.
 
 > To use a different port: `PORT=9000 ./start.sh`
 
+## Deploy from GitHub
+
+Because Sonora runs `yt-dlp` and `FFmpeg` on the server, **GitHub Pages (static-only) cannot run the backend**. Instead, connect this GitHub repo to any Docker-capable host:
+
+### Option 1: Render (Free / Auto-deploys on push)
+1. Sign in to [Render](https://render.com) with GitHub.
+2. Click **New + → Blueprint** (uses [`render.yaml`](render.yaml)) or **New + → Web Service** and select **`anuragsawle/Sonora`**.
+3. Render detects the [`Dockerfile`](Dockerfile) automatically, exposes `$PORT`, and checks `/api/status`.
+
+### Option 2: Railway
+1. Sign in to [Railway](https://railway.app) with GitHub.
+2. **New Project → Deploy from GitHub repo → `anuragsawle/Sonora`**.
+3. Railway builds the `Dockerfile` and assigns a public URL automatically.
+
+### Option 3: Docker (Any VPS)
+```bash
+docker build -t sonora .
+docker run -d -p 8765:8765 --name sonora sonora
+```
+
+> **Note:** Cloud/datacenter IPs are sometimes rate-limited by YouTube; if a link fails in the cloud, local `./start.sh` or uploading an audio file works without restrictions.
+
 ## Bulk Paste Format
 
 Supports seconds, `MM:SS`, `MM:SS.d`, and `HH:MM:SS` with space, dash, or pipe separators:

@@ -478,11 +478,11 @@ class SongEditorHandler(BaseHTTPRequestHandler):
         self._send_error_json("Endpoint not found", 404)
 
 
-def _find_free_port(preferred: int = 8765) -> int:
+def _find_free_port(host: str = "127.0.0.1", preferred: int = 8765) -> int:
     for port in (preferred, *range(preferred + 1, preferred + 20)):
         with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
             try:
-                s.bind(("127.0.0.1", port))
+                s.bind((host, port))
                 return port
             except OSError:
                 continue
@@ -490,12 +490,13 @@ def _find_free_port(preferred: int = 8765) -> int:
 
 
 def main() -> None:
+    host = os.environ.get("HOST", "127.0.0.1").strip() or "127.0.0.1"
     preferred_port = int(os.environ.get("PORT", "8765"))
-    port = _find_free_port(preferred_port)
-    server = ThreadingHTTPServer(("127.0.0.1", port), SongEditorHandler)
+    port = preferred_port if "PORT" in os.environ else _find_free_port(host, preferred_port)
+    server = ThreadingHTTPServer((host, port), SongEditorHandler)
     actual_port = server.server_address[1]
     sys_status = audio_engine.get_system_status()
-    print(f"Sonora Song Editor running at http://127.0.0.1:{actual_port}")
+    print(f"Sonora Song Editor running at http://{host}:{actual_port}")
     print(f"  FFmpeg: {'OK' if sys_status['ffmpeg']['available'] else 'MISSING'} ({sys_status['ffmpeg'].get('path') or 'not found'})")
     print(f"  yt-dlp: {'OK' if sys_status['ytdlp']['available'] else 'MISSING'} ({sys_status['ytdlp'].get('version') or 'not installed'})")
     sys.stdout.flush()
