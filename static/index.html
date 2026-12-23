@@ -41,6 +41,11 @@
           <span>Upload</span>
         </button>
         <input type="file" id="fileInput" accept="audio/*,.mp3,.wav,.m4a,.aac,.flac,.ogg,.opus,.webm,.mp4" multiple hidden />
+        <button class="btn btn-secondary" id="btnProjects" title="Save as project or switch projects">
+          <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><path d="M2.5 4.5a1 1 0 0 1 1-1h3l1.2 1.5h4.8a1 1 0 0 1 1 1v6a1 1 0 0 1-1 1h-9a1 1 0 0 1-1-1z"/></svg>
+          <span>Projects</span>
+          <span class="meta-count" id="projectsCount">1</span>
+        </button>
         <button class="btn btn-secondary" id="btnLibrary" title="Saved tracks">
           <span>Library</span>
           <span class="meta-count" id="libraryCount">0</span>
@@ -442,6 +447,43 @@
       <div class="modal-footer">
         <button class="btn btn-ghost" id="btnCancelExport">Close</button>
         <button class="btn btn-primary" id="btnStartExport">Render file</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Projects Modal -->
+  <div class="modal-backdrop" id="projectsModal" hidden>
+    <div class="modal modal-wide">
+      <div class="modal-head">
+        <h3>Projects</h3>
+        <button class="close-x" id="btnCloseProjects" aria-label="Close">×</button>
+      </div>
+      <div class="modal-body">
+        <div class="project-active-card">
+          <div class="project-active-info">
+            <span class="project-active-label">Current project</span>
+            <strong class="project-active-name" id="activeProjectName">Untitled mix</strong>
+            <span class="meta-mono" id="activeProjectMeta">0 clips · 00:00.0</span>
+          </div>
+          <div class="project-active-actions">
+            <button type="button" class="btn btn-secondary btn-sm" id="btnRenameActiveProject">Rename</button>
+            <button type="button" class="btn btn-primary btn-sm" id="btnNewProject">+ New project</button>
+          </div>
+        </div>
+
+        <form class="project-save-as-row" id="saveAsProjectForm">
+          <input
+            type="text"
+            id="saveAsProjectInput"
+            placeholder="Name for saved copy (e.g. Sangeet Mix v2)"
+            maxlength="80"
+            autocomplete="off"
+          />
+          <button type="submit" class="btn btn-secondary" id="btnSaveAsProject">Save as project</button>
+        </form>
+
+        <p class="section-note mb-12">Edits auto-save to the active project. Fetched tracks stay in your Library across all projects.</p>
+        <div class="library-list" id="projectsList"></div>
       </div>
     </div>
   </div>

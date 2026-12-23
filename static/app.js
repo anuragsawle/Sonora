@@ -26,6 +26,7 @@
   };
 
   const STORAGE_KEY = "sonora_project_v1";
+  const PROJECTS_STORAGE_KEY = "sonora_projects_v1";
   const API_STORAGE_KEY = "sonora_api_base";
   const DEFAULT_GITHUB_PAGES_API = "https://sonora-ls3l.onrender.com";
 
@@ -59,6 +60,8 @@
     tracks: new Map(),      // trackId -> metadata + peaks[]
     clips: [],              // [{ clipId, id, start, end, volume, fadeIn, fadeOut, colorIdx }]
     transitions: [],        // [{ duration, curve }] length = max(0, clips.length - 1)
+    projects: [],           // [{ id, name, updatedAt, clips, transitions, defaultCrossfade, defaultCurve, cushion }]
+    activeProjectId: null,
     selectedClipId: null,
     activeXfIndex: null,
     zoomMode: "fit",        // "fit" | pxPerSec number
@@ -275,64 +278,178 @@
     }
   }
 
-  // ---------- Persistence ----------
+  // ---------- Persistence & Projects ----------
+  function getActiveProject() {
+    return state.projects.find((p) => p.id === state.activeProjectId) || null;
+  }
+
+  function updateProjectsBadge() {
+    if ($("projectsCount")) {
+      $("projectsCount").textContent = String(Math.max(1, state.projects.length));
+    }
+    const active = getActiveProject();
+    if ($("btnProjects") && active) {
+      $("btnProjects").title = `Projects · Active: ${active.name}`;
+    }
+  }
+
+  function nextUntitledName() {
+    const names = new Set(state.projects.map((p) => (p.name || "").toLowerCase()));
+    if (!names.has("untitled mix")) return "Untitled mix";
+    let n = 2;
+    while (names.has(`untitled mix ${n}`)) n += 1;
+    return `Untitled mix ${n}`;
+  }
+
+  function snapshotProjectPayload() {
+    return {
+      clips: state.clips.map((c) => ({
+        clipId: c.clipId,
+        id: c.id,
+        start: c.start,
+        end: c.end,
+        volume: c.volume,
+        fadeIn: c.fadeIn,
+        fadeOut: c.fadeOut,
+        colorIdx: c.colorIdx,
+        batchId: c.batchId || null,
+        batchOrder: Number.isInteger(c.batchOrder) ? c.batchOrder : null,
+      })),
+      transitions: state.transitions.map((tr) => ({
+        duration: tr.duration,
+        curve: tr.curve,
+      })),
+      defaultCrossfade: state.defaultCrossfade,
+      defaultCurve: state.defaultCurve,
+      cushion: state.cushion,
+    };
+  }
+
+  function saveProjectsStore() {
+    try {
+      localStorage.setItem(PROJECTS_STORAGE_KEY, JSON.stringify({
+        activeProjectId: state.activeProjectId,
+        projects: state.projects,
+      }));
+    } catch (_) {}
+  }
+
   function saveProject() {
     try {
-      const payload = {
-        clips: state.clips,
-        transitions: state.transitions,
-        defaultCrossfade: state.defaultCrossfade,
-        defaultCurve: state.defaultCurve,
-        cushion: state.cushion,
-      };
+      const payload = snapshotProjectPayload();
+      let active = getActiveProject();
+      if (!active) {
+        active = {
+          id: `proj_${uid()}`,
+          name: nextUntitledName(),
+          updatedAt: Date.now(),
+          ...payload,
+        };
+        state.projects.unshift(active);
+        state.activeProjectId = active.id;
+      } else {
+        Object.assign(active, payload, { updatedAt: Date.now() });
+      }
+      saveProjectsStore();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+      updateProjectsBadge();
     } catch (_) {}
+  }
+
+  function applyProjectData(data, { warnMissingTracks = false } = {}) {
+    stopPlayback();
+    if (Number.isFinite(data.defaultCrossfade)) {
+      state.defaultCrossfade = clamp(data.defaultCrossfade, 0, 12);
+    } else {
+      state.defaultCrossfade = 4.0;
+    }
+    $("globalCrossfadeSlider").value = String(state.defaultCrossfade);
+    $("globalCrossfadeVal").textContent = `${state.defaultCrossfade.toFixed(1)}s`;
+
+    state.defaultCurve = (data.defaultCurve && CURVE_LABELS[data.defaultCurve]) ? data.defaultCurve : "equal-power";
+    $("globalCrossfadeCurve").value = state.defaultCurve;
+
+    if (typeof data.cushion === "boolean") {
+      state.cushion = data.cushion;
+    }
+    syncCushionCheckboxes();
+
+    let missingCount = 0;
+    if (Array.isArray(data.clips)) {
+      const validClips = data.clips.filter((c) => {
+        const exists = state.tracks.has(c.id);
+        if (!exists) missingCount += 1;
+        return exists;
+      });
+      state.clips = validClips.map((c, idx) => {
+        const t = state.tracks.get(c.id);
+        return {
+          clipId: c.clipId || uid(),
+          id: c.id,
+          start: clamp(Number(c.start) || 0, 0, Math.max(0, t.duration - 0.1)),
+          end: clamp(Number(c.end) || t.duration, 0.1, t.duration),
+          volume: clamp(Number.isFinite(c.volume) ? Number(c.volume) : 1.0, 0, 1.5),
+          fadeIn: clamp(Number(c.fadeIn) || 0, 0, 10),
+          fadeOut: clamp(Number(c.fadeOut) || 0, 0, 10),
+          colorIdx: Number.isInteger(c.colorIdx) ? c.colorIdx : idx % PALETTE.length,
+          batchId: c.batchId || null,
+          batchOrder: Number.isInteger(c.batchOrder) ? c.batchOrder : null,
+        };
+      });
+    } else {
+      state.clips = [];
+    }
+
+    if (Array.isArray(data.transitions)) {
+      state.transitions = data.transitions.map((tr) => ({
+        duration: clamp(Number(tr.duration) || 0, 0, 15),
+        curve: CURVE_LABELS[tr.curve] ? tr.curve : "equal-power",
+      }));
+    } else {
+      state.transitions = [];
+    }
+    syncTransitionsArray();
+    state.selectedClipId = state.clips.length ? state.clips[0].clipId : null;
+    state.activeXfIndex = null;
+    state.playhead = 0;
+
+    if (warnMissingTracks && missingCount > 0) {
+      toast(`${missingCount} track(s) from this project are no longer in the server library`, "error");
+    }
   }
 
   function restoreProject() {
     try {
+      const multiRaw = localStorage.getItem(PROJECTS_STORAGE_KEY);
+      if (multiRaw) {
+        const parsed = JSON.parse(multiRaw);
+        if (Array.isArray(parsed.projects) && parsed.projects.length) {
+          state.projects = parsed.projects;
+          const hasActive = state.projects.some((p) => p.id === parsed.activeProjectId);
+          state.activeProjectId = hasActive ? parsed.activeProjectId : state.projects[0].id;
+          applyProjectData(getActiveProject(), { warnMissingTracks: false });
+          updateProjectsBadge();
+          return;
+        }
+      }
+
       const raw = localStorage.getItem(STORAGE_KEY);
-      if (!raw) return;
-      const data = JSON.parse(raw);
-      if (Number.isFinite(data.defaultCrossfade)) {
-        state.defaultCrossfade = clamp(data.defaultCrossfade, 0, 12);
-        $("globalCrossfadeSlider").value = String(state.defaultCrossfade);
-        $("globalCrossfadeVal").textContent = `${state.defaultCrossfade.toFixed(1)}s`;
-      }
-      if (data.defaultCurve && CURVE_LABELS[data.defaultCurve]) {
-        state.defaultCurve = data.defaultCurve;
-        $("globalCrossfadeCurve").value = data.defaultCurve;
-      }
-      if (typeof data.cushion === "boolean") {
-        state.cushion = data.cushion;
-      }
-      syncCushionCheckboxes();
-      if (Array.isArray(data.clips)) {
-        const validClips = data.clips.filter((c) => state.tracks.has(c.id));
-        state.clips = validClips.map((c, idx) => {
-          const t = state.tracks.get(c.id);
-          return {
-            clipId: c.clipId || uid(),
-            id: c.id,
-            start: clamp(Number(c.start) || 0, 0, Math.max(0, t.duration - 0.1)),
-            end: clamp(Number(c.end) || t.duration, 0.1, t.duration),
-            volume: clamp(Number.isFinite(c.volume) ? Number(c.volume) : 1.0, 0, 1.5),
-            fadeIn: clamp(Number(c.fadeIn) || 0, 0, 10),
-            fadeOut: clamp(Number(c.fadeOut) || 0, 0, 10),
-            colorIdx: Number.isInteger(c.colorIdx) ? c.colorIdx : idx % PALETTE.length,
-          };
-        });
-      }
-      if (Array.isArray(data.transitions)) {
-        state.transitions = data.transitions.map((tr) => ({
-          duration: clamp(Number(tr.duration) || 0, 0, 15),
-          curve: CURVE_LABELS[tr.curve] ? tr.curve : "equal-power",
-        }));
-      }
-      syncTransitionsArray();
-      if (state.clips.length) {
-        state.selectedClipId = state.clips[0].clipId;
-      }
+      const legacy = raw ? JSON.parse(raw) : {};
+      const initialProj = {
+        id: `proj_${uid()}`,
+        name: "Untitled mix",
+        updatedAt: Date.now(),
+        clips: Array.isArray(legacy.clips) ? legacy.clips : [],
+        transitions: Array.isArray(legacy.transitions) ? legacy.transitions : [],
+        defaultCrossfade: Number.isFinite(legacy.defaultCrossfade) ? legacy.defaultCrossfade : state.defaultCrossfade,
+        defaultCurve: legacy.defaultCurve || state.defaultCurve,
+        cushion: typeof legacy.cushion === "boolean" ? legacy.cushion : state.cushion,
+      };
+      state.projects = [initialProj];
+      state.activeProjectId = initialProj.id;
+      applyProjectData(initialProj, { warnMissingTracks: false });
+      saveProjectsStore();
+      updateProjectsBadge();
     } catch (_) {}
   }
 
@@ -1846,6 +1963,175 @@
     $("libraryModal").hidden = false;
   }
 
+  function computeProjectDuration(proj) {
+    const clips = Array.isArray(proj?.clips) ? proj.clips : [];
+    const transitions = Array.isArray(proj?.transitions) ? proj.transitions : [];
+    let total = 0;
+    for (let i = 0; i < clips.length; i++) {
+      const len = Math.max(0.1, (Number(clips[i].end) || 0) - (Number(clips[i].start) || 0));
+      const xf = i > 0 && transitions[i - 1] ? Math.max(0, Number(transitions[i - 1].duration) || 0) : 0;
+      total += Math.max(0, len - xf);
+    }
+    return total;
+  }
+
+  function fmtRelativeTime(ts) {
+    if (!Number.isFinite(ts)) return "Just now";
+    const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000));
+    if (diffSec < 60) return "Just now";
+    if (diffSec < 3600) return `${Math.floor(diffSec / 60)}m ago`;
+    if (diffSec < 86400) return `${Math.floor(diffSec / 3600)}h ago`;
+    return new Date(ts).toLocaleDateString();
+  }
+
+  function openProjectsModal() {
+    saveProject();
+    const active = getActiveProject();
+    if (active) {
+      $("activeProjectName").textContent = active.name;
+      const clipCount = (active.clips || []).length;
+      const dur = computeProjectDuration(active);
+      $("activeProjectMeta").textContent = `${clipCount} clip${clipCount === 1 ? "" : "s"} · ${fmtTime(dur)}`;
+      $("saveAsProjectInput").placeholder = `${active.name} (Copy)`;
+    }
+
+    const list = $("projectsList");
+    list.innerHTML = "";
+    const sorted = [...state.projects].sort((a, b) => (b.updatedAt || 0) - (a.updatedAt || 0));
+    for (const p of sorted) {
+      const isActive = p.id === state.activeProjectId;
+      const clipCount = Array.isArray(p.clips) ? p.clips.length : 0;
+      const dur = computeProjectDuration(p);
+      const item = document.createElement("div");
+      item.className = "lib-item";
+      item.innerHTML = `
+        <div class="lib-info">
+          <div class="lib-title">${escapeHtml(p.name)}${isActive ? '<span class="project-badge-active">Active</span>' : ""}</div>
+          <div class="lib-meta">${clipCount} clip${clipCount === 1 ? "" : "s"} · ${fmtTime(dur)} · Updated ${fmtRelativeTime(p.updatedAt)}</div>
+        </div>
+        <div class="lib-actions">
+          ${isActive ? "" : `<button class="btn btn-primary btn-sm" data-proj-open="${p.id}">Open</button>`}
+          <button class="btn btn-ghost btn-sm" data-proj-rename="${p.id}">Rename</button>
+          <button class="btn btn-ghost btn-sm danger-hover" data-proj-del="${p.id}">Delete</button>
+        </div>
+      `;
+      const openBtn = item.querySelector("[data-proj-open]");
+      if (openBtn) {
+        openBtn.addEventListener("click", () => switchToProject(p.id));
+      }
+      item.querySelector("[data-proj-rename]").addEventListener("click", () => renameProject(p.id));
+      item.querySelector("[data-proj-del]").addEventListener("click", () => deleteProject(p.id));
+      list.appendChild(item);
+    }
+    $("projectsModal").hidden = false;
+  }
+
+  function saveAsNewProject(rawName) {
+    saveProject();
+    const active = getActiveProject();
+    const name = String(rawName || "").trim() || `${active?.name || "Untitled mix"} (Copy)`;
+    const copy = {
+      id: `proj_${uid()}`,
+      name,
+      updatedAt: Date.now(),
+      ...snapshotProjectPayload(),
+    };
+    state.projects.unshift(copy);
+    state.activeProjectId = copy.id;
+    saveProjectsStore();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotProjectPayload())); } catch (_) {}
+    updateProjectsBadge();
+    $("saveAsProjectInput").value = "";
+    openProjectsModal();
+    toast(`Saved as "${name}"`, "success");
+  }
+
+  function createNewProject() {
+    saveProject();
+    const fresh = {
+      id: `proj_${uid()}`,
+      name: nextUntitledName(),
+      updatedAt: Date.now(),
+      clips: [],
+      transitions: [],
+      defaultCrossfade: state.defaultCrossfade,
+      defaultCurve: state.defaultCurve,
+      cushion: state.cushion,
+    };
+    state.projects.unshift(fresh);
+    state.activeProjectId = fresh.id;
+    applyProjectData(fresh, { warnMissingTracks: false });
+    saveProjectsStore();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotProjectPayload())); } catch (_) {}
+    updateProjectsBadge();
+    state.importerManuallyOpen = true;
+    $("projectsModal").hidden = true;
+    renderAll();
+    toast(`Created "${fresh.name}"`, "success");
+  }
+
+  function switchToProject(projectId) {
+    if (projectId === state.activeProjectId) return;
+    saveProject();
+    const target = state.projects.find((p) => p.id === projectId);
+    if (!target) return;
+    state.activeProjectId = target.id;
+    applyProjectData(target, { warnMissingTracks: true });
+    saveProjectsStore();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotProjectPayload())); } catch (_) {}
+    updateProjectsBadge();
+    $("projectsModal").hidden = true;
+    renderAll();
+    toast(`Opened "${target.name}"`, "success");
+  }
+
+  function renameProject(projectId) {
+    const proj = state.projects.find((p) => p.id === projectId);
+    if (!proj) return;
+    const next = window.prompt("Project name", proj.name);
+    if (next === null) return;
+    const trimmed = next.trim();
+    if (!trimmed) return;
+    proj.name = trimmed;
+    proj.updatedAt = Date.now();
+    saveProjectsStore();
+    updateProjectsBadge();
+    openProjectsModal();
+    toast(`Renamed to "${trimmed}"`);
+  }
+
+  function deleteProject(projectId) {
+    const proj = state.projects.find((p) => p.id === projectId);
+    if (!proj) return;
+    const wasActive = projectId === state.activeProjectId;
+    state.projects = state.projects.filter((p) => p.id !== projectId);
+    if (!state.projects.length) {
+      const fresh = {
+        id: `proj_${uid()}`,
+        name: "Untitled mix",
+        updatedAt: Date.now(),
+        clips: [],
+        transitions: [],
+        defaultCrossfade: state.defaultCrossfade,
+        defaultCurve: state.defaultCurve,
+        cushion: state.cushion,
+      };
+      state.projects.push(fresh);
+      state.activeProjectId = fresh.id;
+      applyProjectData(fresh, { warnMissingTracks: false });
+      renderAll();
+    } else if (wasActive) {
+      state.activeProjectId = state.projects[0].id;
+      applyProjectData(state.projects[0], { warnMissingTracks: true });
+      renderAll();
+    }
+    saveProjectsStore();
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(snapshotProjectPayload())); } catch (_) {}
+    updateProjectsBadge();
+    openProjectsModal();
+    toast(`Deleted "${proj.name}"`);
+  }
+
   function escapeHtml(s) {
     return String(s || "").replace(/[&<>"']/g, (m) => ({
       "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;",
@@ -2201,10 +2487,22 @@
     });
     $("btnStartExport").addEventListener("click", runExport);
 
+    // Projects Modal
+    $("btnProjects").addEventListener("click", openProjectsModal);
+    $("btnCloseProjects").addEventListener("click", () => ($("projectsModal").hidden = true));
+    $("btnNewProject").addEventListener("click", createNewProject);
+    $("btnRenameActiveProject").addEventListener("click", () => {
+      if (state.activeProjectId) renameProject(state.activeProjectId);
+    });
+    $("saveAsProjectForm").addEventListener("submit", (e) => {
+      e.preventDefault();
+      saveAsNewProject($("saveAsProjectInput").value);
+    });
+
     // Library Modal
     $("btnLibrary").addEventListener("click", openLibraryModal);
     $("btnCloseLibrary").addEventListener("click", () => ($("libraryModal").hidden = true));
-    [$("exportModal"), $("libraryModal")].forEach((m) => {
+    [$("exportModal"), $("libraryModal"), $("projectsModal")].forEach((m) => {
       m.addEventListener("click", (e) => {
         if (e.target === m) m.hidden = true;
       });
@@ -2224,6 +2522,7 @@
         closeXfPopover();
         $("exportModal").hidden = true;
         $("libraryModal").hidden = true;
+        $("projectsModal").hidden = true;
       } else if (e.key === "ArrowLeft" && state.clips.length) {
         seekTo(state.playhead - 2);
       } else if (e.key === "ArrowRight" && state.clips.length) {
